@@ -1,0 +1,57 @@
+{
+  "manifest_version": 3,
+  "name": "Palevi Download Manager (PDM)",
+  "short_name": "PDM",
+  "version": "1.2.0",
+  "description": "Tangkap unduhan browser otomatis (dengan Cookie sesi), deteksi stream video/audio, dan tombol Unduh Video mengambang ala IDM.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAjs1CTSDEU+GGV7uSCfCacVhiodPnHfuyaOqWLerL9bViNGTR+stf5uHsIP6RdMm8CuUMwNo+1puG5gk5aK7Jhnfn612r3qCMPGa/SU9rvWbogtiZKs7ERSemZHbKufa7V/PI5fGFK5ubQ8OVocZbaPsVKIwgItAXJTZNU6OKZ8TkjUrnRNAhRW8QFGvYrHKnKj8i03OSv0hiXjXajjMnQDhs6vA+NXvsYwyOAXSfQpSmVqxrMd6MkbC8apBRXScF6mDzcM+yQjvzHqnGKritv2sDjxwua5vrW1//ShVUZeVozh4Bsn/L/DN4hqKqKuFBNtIvTjeWbtzFqq1AOm+vXwIDAQAB",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": [
+    "contextMenus",
+    "downloads",
+    "nativeMessaging",
+    "storage",
+    "activeTab",
+    "tabs",
+    "cookies",
+    "webRequest"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ],
+  "action": {
+    "default_title": "Palevi Download Manager",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "turbodl@local",
+      "strict_min_version": "109.0"
+    }
+  }
+}

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <title>Palevi Download Manager</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="header">
+    <div class="title">Palevi <span class="title-accent">Download Manager</span></div>
+    <span id="status-badge" class="badge badge-pending">Memeriksa...</span>
+  </header>
+
+  <section class="card">
+    <label class="toggle">
+      <input type="checkbox" id="chk-intercept" checked>
+      <span>Tangkap semua unduhan browser otomatis</span>
+    </label>
+    <label class="toggle" style="margin-top:6px;">
+      <input type="checkbox" id="chk-floating" checked>
+      <span>Tampilkan tombol "Unduh Video" di atas video</span>
+    </label>
+  </section>
+
+  <section id="streams-card" class="card" style="display:none;">
+    <div class="section-title">Media terdeteksi di tab ini</div>
+    <div id="streams-list" class="streams-list"></div>
+  </section>
+
+  <section class="card">
+    <div class="section-title">Ekstrak halaman ini (yt-dlp)</div>
+    <div id="current-url" class="url-box">—</div>
+    <div class="btn-row">
+      <button id="btn-video" class="btn btn-primary">Unduh Video</button>
+      <button id="btn-audio" class="btn">Audio Saja</button>
+    </div>
+    <button id="btn-open" class="btn btn-ghost">Buka Jendela PDM</button>
+  </section>
+
+  <div id="feedback" class="feedback"></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

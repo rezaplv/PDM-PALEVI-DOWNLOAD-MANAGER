@@ -1,0 +1,4 @@
+requests>=2.31
+PySide6>=6.6
+yt-dlp>=2024.10
+imageio-ffmpeg>=0.5
