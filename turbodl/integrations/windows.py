@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -89,6 +90,23 @@ def native_host_dir() -> Path:
     return base
 
 
+def installed_extension_dir() -> Path:
+    """Lokasi permanen ekstensi di drive sistem (C:) agar tidak terpengaruh
+    keterlambatan mount drive sekunder (D:) saat Windows baru menyala."""
+    return Path.home() / ".turbodl" / "browser-extension"
+
+
+def ensure_installed_extension_dir() -> Path:
+    """Salin/sinkronkan `browser-extension` ke drive sistem pengguna (`~/.turbodl/browser-extension`)."""
+    src = extension_dir()
+    dst = installed_extension_dir()
+    if src.exists() and src.resolve() != dst.resolve():
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(src, dst, dirs_exist_ok=True)
+        return dst
+    return src
+
+
 def _python_exe(*, windowless: bool = False) -> Path:
     exe = Path(sys.executable).resolve()
     if windowless and sys.platform.startswith("win"):
@@ -143,12 +161,18 @@ def default_extension_ids() -> list[str]:
     except (OSError, ValueError):
         pass
 
-    raw_path = str(ext_path)
-    variants = [raw_path]
-    if len(raw_path) >= 2 and raw_path[1] == ":":
-        variants.append(raw_path[0].upper() + raw_path[1:])
-        variants.append(raw_path[0].lower() + raw_path[1:])
-    variants.append(raw_path.lower())
+    raw_paths = [str(ext_path)]
+    inst_path = installed_extension_dir()
+    if str(inst_path) not in raw_paths:
+        raw_paths.append(str(inst_path))
+
+    variants: list[str] = []
+    for raw_path in raw_paths:
+        variants.append(raw_path)
+        if len(raw_path) >= 2 and raw_path[1] == ":":
+            variants.append(raw_path[0].upper() + raw_path[1:])
+            variants.append(raw_path[0].lower() + raw_path[1:])
+        variants.append(raw_path.lower())
 
     for variant in variants:
         eid = _sha256_to_ext_id(variant.encode("utf-16-le"))
@@ -340,6 +364,7 @@ def ensure_native_host_installed() -> bool:
     if not sys.platform.startswith("win"):
         return False
     try:
+        ensure_installed_extension_dir()
         st = native_host_status()
         needed = set(default_extension_ids())
         current = set(st.get("extension_ids", []))

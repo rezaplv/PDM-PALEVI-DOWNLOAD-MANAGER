@@ -50,6 +50,7 @@ from ..core.utils import (
 )
 from ..integrations import (
     context_menu_status,
+    ensure_installed_extension_dir,
     extension_dir,
     install_context_menu,
     install_native_host,
@@ -414,10 +415,12 @@ class IntegrationsDialog(QDialog):
         br_group = QGroupBox("Integrasi Browser Otomatis (Chrome / Edge / Brave / Firefox)")
         br_layout = QVBoxLayout(br_group)
         br_desc = QLabel(
-            "Native Host kini otomatis didaftarkan oleh PDM (tanpa perlu salin ID manual).\n"
-            "1. Klik 'Buka Folder Ekstensi', lalu muat (Load unpacked) di chrome://extensions "
-            "atau edge://extensions.\n"
-            "2. Jika ekstensi sudah pernah dimuat sebelumnya, klik ikon Reload (⟳) di halaman ekstensi."
+            "Native Host otomatis didaftarkan oleh PDM (tanpa salin ID manual).\n"
+            "1. Klik 'Buka Folder Ekstensi' (otomatis disimpan di drive sistem C:), "
+            "lalu muat (Load unpacked) di chrome://extensions atau edge://extensions.\n"
+            "2. Klik ikon Puzzle (🧩) -> Pin (📌) agar ikon PDM selalu tampil di toolbar.\n"
+            "3. Jika muncul peringatan 'Disable developer mode extensions' saat restart, "
+            "klik Batal / X (jangan klik Disable)."
         )
         br_desc.setWordWrap(True)
         br_layout.addWidget(br_desc)
@@ -499,7 +502,10 @@ class IntegrationsDialog(QDialog):
         QMessageBox.information(self, "PDM", "Menu klik-kanan Windows dihapus.")
 
     def _open_extension_dir(self) -> None:
-        path = extension_dir()
+        try:
+            path = ensure_installed_extension_dir()
+        except OSError:
+            path = extension_dir()
         try:
             if sys.platform.startswith("win"):
                 os.startfile(str(path))  # type: ignore[attr-defined]

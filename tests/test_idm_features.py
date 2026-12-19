@@ -52,6 +52,19 @@ class IdmFeaturesTests(unittest.TestCase):
             self.assertEqual(len(eid), 32)
             self.assertTrue(all("a" <= ch <= "p" for ch in eid))
 
+        from turbodl.integrations.windows import ensure_installed_extension_dir
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dst = Path(tmp) / "browser-extension"
+            with mock.patch(
+                "turbodl.integrations.windows.installed_extension_dir",
+                return_value=dst,
+            ):
+                out = ensure_installed_extension_dir()
+                self.assertEqual(out, dst)
+                self.assertTrue((dst / "manifest.json").exists())
+                self.assertTrue((dst / "background.js").exists())
+
     def test_2_cookie_and_headers_forwarded_end_to_end(self) -> None:
         # 2a. Native Host -> IPC meneruskan Cookie & menyaring header berbahaya
         captured_ipc: list[dict] = []
