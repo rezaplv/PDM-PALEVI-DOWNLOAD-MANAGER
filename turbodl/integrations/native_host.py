@@ -14,6 +14,8 @@ import secrets
 import struct
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 from typing import BinaryIO
 
@@ -26,6 +28,31 @@ from turbodl import __version__  # noqa: E402
 from turbodl.core import ipc  # noqa: E402
 
 MAX_MESSAGE_BYTES = 1024 * 1024  # 1 MiB batas resmi Native Messaging
+
+_LAUNCH_LOCK = threading.Lock()
+_LAST_LAUNCH_AT = 0.0
+_LAUNCH_COOLDOWN_SEC = 6.0
+
+
+def _ensure_gui_or_forward(payload: dict, fallback_args: list[str]) -> dict:
+    """Kirim `payload` ke GUI PDM yang berjalan; bila belum siap, luncurkan hanya 1
+    proses GUI dan tunggu sebentar untuk pesan berikutnya agar tidak membuka banyak jendela."""
+    global _LAST_LAUNCH_AT
+    with _LAUNCH_LOCK:
+        reply = ipc.send(payload)
+        if reply and reply.get("ok"):
+            return {"ok": True, "launched": False}
+
+        now = time.monotonic()
+        if (now - _LAST_LAUNCH_AT) < _LAUNCH_COOLDOWN_SEC:
+            if ipc.wait_for_ipc(timeout=5.0):
+                reply = ipc.send(payload)
+                if reply and reply.get("ok"):
+                    return {"ok": True, "launched": False}
+
+        _LAST_LAUNCH_AT = time.monotonic()
+        _launch_turbodl(fallback_args)
+        return {"ok": True, "launched": True}
 
 
 def read_message(stream: BinaryIO) -> dict | None:
@@ -152,11 +179,7 @@ def handle_message(msg: dict) -> dict:
         }
 
     if action == "focus":
-        reply = ipc.send({"action": "focus"})
-        if reply and reply.get("ok"):
-            return {"ok": True, "launched": False}
-        _launch_turbodl([])
-        return {"ok": True, "launched": True}
+        return _ensure_gui_or_forward({"action": "focus"}, [])
 
     if action == "add":
         url = str(msg.get("url", "")).strip()
@@ -185,7 +208,7 @@ def handle_message(msg: dict) -> dict:
         # PDM belum berjalan: luncurkan GUI membawa payload lengkap.
         pending = _write_pending_payload(payload)
         if pending is not None:
-            _launch_turbodl(["--pending-payload", str(pending)])
+            args = ["--pending-payload", str(pending)]
         else:
             args = ["--add", url]
             if referer:
@@ -196,8 +219,7 @@ def handle_message(msg: dict) -> dict:
                 args.append("--media")
             if audio:
                 args.append("--audio")
-            _launch_turbodl(args)
-        return {"ok": True, "launched": True}
+        return _ensure_gui_or_forward(payload, args)
 
     return {"ok": False, "error": f"Aksi tidak dikenal: {action}"}
 

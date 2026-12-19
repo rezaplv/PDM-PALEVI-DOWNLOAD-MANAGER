@@ -290,6 +290,24 @@ class IdmFeaturesTests(unittest.TestCase):
         prog_pop.close()
         app.processEvents()
 
+    def test_7_single_instance_mutex_blocks_second_process(self) -> None:
+        import secrets
+        import sys
+
+        if not sys.platform.startswith("win"):
+            return
+        name = f"Local\\PDMTestMutex_{secrets.token_hex(6)}"
+        lock1 = ipc.InstanceLock(name)
+        lock2 = ipc.InstanceLock(name)
+        self.assertTrue(lock1.acquire())
+        try:
+            self.assertFalse(lock2.acquire())
+        finally:
+            lock1.release()
+        # Setelah dilepas, proses lain boleh mengambil lock
+        self.assertTrue(lock2.acquire())
+        lock2.release()
+
 
 if __name__ == "__main__":
     unittest.main()

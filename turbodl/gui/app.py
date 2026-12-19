@@ -207,33 +207,45 @@ def main(argv: list[str] | None = None) -> int:
     if _forward_messages(messages):
         return 0
 
+    # Pastikan hanya 1 proses PDM yang boleh membuka jendela utama (cegah race
+    # condition saat beberapa klik/unduhan masuk bersamaan ketika PDM baru boot).
+    lock = ipc.InstanceLock()
+    if not lock.acquire():
+        if ipc.wait_for_ipc(timeout=10.0):
+            if not (args.tray and not messages):
+                _forward_messages(messages)
+        return 0
+
     from PySide6.QtWidgets import QApplication, QSystemTrayIcon
     from .main_window import MainWindow
     from .theme import apply_app_theme
 
-    app = QApplication(sys.argv)
-    app.setApplicationName("Palevi Download Manager")
-    app.setOrganizationName("Palevi")
-    apply_app_theme(app)
+    try:
+        app = QApplication(sys.argv)
+        app.setApplicationName("Palevi Download Manager")
+        app.setOrganizationName("Palevi")
+        apply_app_theme(app)
 
-    tray_ok = QSystemTrayIcon.isSystemTrayAvailable()
-    if tray_ok:
-        app.setQuitOnLastWindowClosed(False)
+        tray_ok = QSystemTrayIcon.isSystemTrayAvailable()
+        if tray_ok:
+            app.setQuitOnLastWindowClosed(False)
 
-    window = MainWindow(enable_tray=tray_ok)
-    if args.tray and tray_ok:
-        window.hide()
-    elif messages:
-        # Saat diluncurkan otomatis dari browser/klik-kanan, simpan jendela utama
-        # di taskbar agar hanya popup bergaya IDM yang muncul bersih di tengah browser.
-        window.showMinimized()
-    else:
-        window.show()
+        window = MainWindow(enable_tray=tray_ok)
+        if args.tray and tray_ok:
+            window.hide()
+        elif messages:
+            # Saat diluncurkan otomatis dari browser/klik-kanan, simpan jendela utama
+            # di taskbar agar hanya popup bergaya IDM yang muncul bersih di tengah browser.
+            window.showMinimized()
+        else:
+            window.show()
 
-    for msg in messages:
-        window._handle_ipc(msg)
+        for msg in messages:
+            window._handle_ipc(msg)
 
-    return app.exec()
+        return app.exec()
+    finally:
+        lock.release()
 
 
 if __name__ == "__main__":

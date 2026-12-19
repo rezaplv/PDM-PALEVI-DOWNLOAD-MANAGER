@@ -11,7 +11,9 @@ import json
 import secrets
 import socket
 import socketserver
+import sys
 import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
@@ -142,3 +144,61 @@ def send(message: dict, timeout: float = 3.0) -> dict | None:
 def is_running() -> bool:
     """Apakah ada instance PDM yang menerima IPC saat ini."""
     return send({"action": "ping"}) is not None
+
+
+def wait_for_ipc(timeout: float = 8.0, interval: float = 0.15) -> bool:
+    """Tunggu sampai server IPC instance utama siap menerima pesan."""
+    deadline = time.monotonic() + max(0.5, float(timeout))
+    while time.monotonic() < deadline:
+        if is_running():
+            return True
+        time.sleep(interval)
+    return False
+
+
+class InstanceLock:
+    """Kunci single-instance tingkat OS (Windows Named Mutex + fallback)."""
+
+    def __init__(self, name: str = r"Local\PaleviDownloadManagerSingleInstance") -> None:
+        self._name = name
+        self._handle = None
+        self._held = False
+
+    def acquire(self) -> bool:
+        if self._held:
+            return True
+        if sys.platform.startswith("win"):
+            try:
+                import ctypes
+
+                kernel32 = ctypes.windll.kernel32
+                kernel32.CreateMutexW.argtypes = [
+                    ctypes.c_void_p,
+                    ctypes.c_int,
+                    ctypes.c_wchar_p,
+                ]
+                kernel32.CreateMutexW.restype = ctypes.c_void_p
+                handle = kernel32.CreateMutexW(None, False, self._name)
+                err = kernel32.GetLastError()
+                ERROR_ALREADY_EXISTS = 183
+                if handle:
+                    if err == ERROR_ALREADY_EXISTS:
+                        kernel32.CloseHandle(ctypes.c_void_p(handle))
+                        return False
+                    self._handle = handle
+                    self._held = True
+                    return True
+            except Exception:  # noqa: BLE001
+                pass
+        return True
+
+    def release(self) -> None:
+        if self._handle is not None and sys.platform.startswith("win"):
+            try:
+                import ctypes
+
+                ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(self._handle))
+            except Exception:  # noqa: BLE001
+                pass
+        self._handle = None
+        self._held = False

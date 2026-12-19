@@ -164,8 +164,14 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 
 // ---- Intersepsi Unduhan Otomatis (Seperti IDM) ---------------------------
 
+const recentIntercepts = new Map();
+
 chrome.downloads.onCreated.addListener(async (item) => {
   if (item.byExtensionId === chrome.runtime.id) {
+    return;
+  }
+  // Jangan tangkap riwayat unduhan lama/selesai yang dipulihkan saat startup browser.
+  if (item.state && item.state !== "in_progress") {
     return;
   }
   const settings = await getSettings();
@@ -183,13 +189,25 @@ chrome.downloads.onCreated.addListener(async (item) => {
   }
   const hasKnownExt =
     KNOWN_FILE_EXT_RE.test(url) || KNOWN_FILE_EXT_RE.test(item.filename || "");
-  if (
-    !hasKnownExt &&
-    typeof item.fileSize === "number" &&
-    item.fileSize > 0 &&
-    item.fileSize < settings.minSizeBytes
-  ) {
+  const sizeKnown = typeof item.fileSize === "number" && item.fileSize > 0;
+  if (!hasKnownExt && (!sizeKnown || item.fileSize < settings.minSizeBytes)) {
     return;
+  }
+  if (sizeKnown && item.fileSize < settings.minSizeBytes && !hasKnownExt) {
+    return;
+  }
+
+  // Deduplikasi URL yang sama dalam 2.5 detik agar tidak memicu jendela ganda.
+  const now = Date.now();
+  const prevTs = recentIntercepts.get(url) || 0;
+  if (now - prevTs < 2500) {
+    return;
+  }
+  recentIntercepts.set(url, now);
+  if (recentIntercepts.size > 30) {
+    for (const [k, ts] of recentIntercepts.entries()) {
+      if (now - ts > 10000) recentIntercepts.delete(k);
+    }
   }
 
   const reply = await dispatchDownload({
